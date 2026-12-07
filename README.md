@@ -2,6 +2,9 @@
 
 Manage [Centaur](https://github.com/paradigmxyz/centaur) secrets, roles and grants through the Console admin API with Terraform or OpenTofu. Built with the [Terraform Plugin Framework](https://github.com/hashicorp/terraform-plugin-framework).
 
+> [!IMPORTANT]
+> Tested against Centaur [v2026.12.4](https://github.com/paradigmxyz/centaur/releases/tag/v2026.12.4).
+
 ```terraform
 provider "centaur" {
   endpoint = "https://console.example.com" # or CENTAUR_ENDPOINT
@@ -9,7 +12,22 @@ provider "centaur" {
 }
 ```
 
-The API key comes from the Console's API Keys page and must belong to an active admin. Tested against Centaur chart `centaur-0.1.242`. Design and API notes: [docs/design.md](docs/design.md).
+The API key comes from the Console's API Keys page and must belong to an active admin. Design and API notes: [docs/design.md](docs/design.md).
+
+## Resources
+
+- [`centaur_principal_role`](docs/resources/principal_role.md): assigns a role to a principal.
+- [`centaur_principal_sandbox_access`](docs/resources/principal_sandbox_access.md): sandbox access settings of an existing principal.
+- [`centaur_principal_secret_grant`](docs/resources/principal_secret_grant.md): grants a static secret to a principal.
+- [`centaur_role`](docs/resources/role.md): a role.
+- [`centaur_role_secret_grant`](docs/resources/role_secret_grant.md): grants a static secret to a role.
+- [`centaur_static_secret`](docs/resources/static_secret.md): a credential the sandbox proxy injects into matching requests.
+
+## Data sources
+
+- [`centaur_principal`](docs/data-sources/principal.md): looks up a principal by OID or foreign_id.
+- [`centaur_role`](docs/data-sources/role.md): looks up a role by OID or foreign_id.
+- [`centaur_static_secret`](docs/data-sources/static_secret.md): reads a static secret's metadata, never its value.
 
 ## Development
 
