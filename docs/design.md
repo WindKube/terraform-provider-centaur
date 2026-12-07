@@ -198,8 +198,8 @@ resource "centaur_static_secret" "github_token" {
   }
 
   source = {
-    type   = "env"
-    config = { var = "GITHUB_TOKEN" }
+    type = "env"
+    var  = "GITHUB_TOKEN"
   }
 
   rules = [
