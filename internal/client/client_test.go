@@ -78,7 +78,7 @@ func TestNewRejectsBadConfig(t *testing.T) {
 	}
 }
 
-func TestUpsertStaticSecretSendsFullDocument(t *testing.T) {
+func TestPutStaticSecretSendsFullDocument(t *testing.T) {
 	c, calls := fakeConsole(t, respond(201, `{"data": {
 		"id": "ssr_1", "foreign_id": "github/token", "name": "GitHub", "description": null,
 		"labels": {"team": "infra", "tier": 1, "on": true}, "kind": "github_token",
@@ -88,7 +88,7 @@ func TestUpsertStaticSecretSendsFullDocument(t *testing.T) {
 		"rules": [{"host": "api.github.com", "cidr": null, "position": 0, "http_methods": [], "paths": []}],
 		"created_at": "2026-06-01T10:00:00Z", "updated_at": "2026-06-01T10:00:00Z"}}`))
 
-	got, err := c.UpsertStaticSecret(context.Background(), StaticSecretInput{
+	got, err := c.PutStaticSecret(context.Background(), "github/token", StaticSecretInput{
 		ForeignID: "github/token",
 		Name:      ptr("GitHub"),
 		Labels:    Labels{"team": "infra"},
@@ -130,7 +130,7 @@ func TestUpsertStaticSecretSendsFullDocument(t *testing.T) {
 
 func TestControlPlaneSecretIsSent(t *testing.T) {
 	c, calls := fakeConsole(t, respond(200, `{"data": {"id": "ssr_2", "source": {"source_type": "control_plane", "config": {}}}}`))
-	_, err := c.UpsertStaticSecret(context.Background(), StaticSecretInput{
+	_, err := c.PutStaticSecret(context.Background(), "ssr_2", StaticSecretInput{
 		ForeignID:    "db",
 		InjectConfig: &InjectConfig{Header: ptr("X-Token")},
 		Source:       &SecretSource{SourceType: "control_plane", Config: map[string]any{}, Secret: ptr("s3cret")},
@@ -168,24 +168,25 @@ func TestLookupAndGetPaths(t *testing.T) {
 	}
 }
 
-func TestUpsertRoleOmitsUnsetFields(t *testing.T) {
-	ok := respond(200, `{"data": {"id": "role_1", "foreign_id": "infra", "name": "Infra", "labels": {"managed-by": "centaur"}}}`)
+func TestPutRoleSendsEveryField(t *testing.T) {
+	ok := respond(200, `{"data": {"id": "role_1", "foreign_id": "platform", "name": null, "labels": {}}}`)
 	c, calls := fakeConsole(t, ok, ok)
 	ctx := context.Background()
 
-	if _, err := c.UpsertRole(ctx, RoleInput{ForeignID: "infra"}); err != nil {
+	if _, err := c.PutRole(ctx, "role_1", RoleInput{ForeignID: "platform"}); err != nil {
 		t.Fatal(err)
 	}
-	assertCall(t, (*calls)[0], http.MethodPut, "/api/v1/roles/infra")
-	if want := map[string]any{"foreign_id": "infra"}; !reflect.DeepEqual((*calls)[0].body, want) {
+	assertCall(t, (*calls)[0], http.MethodPut, "/api/v1/roles/role_1")
+	if want := map[string]any{"foreign_id": "platform", "name": nil, "labels": map[string]any{}}; !reflect.DeepEqual((*calls)[0].body, want) {
 		t.Errorf("body = %v, want %v", (*calls)[0].body, want)
 	}
 
-	if _, err := c.UpsertRole(ctx, RoleInput{ForeignID: "infra", Labels: &Labels{}}); err != nil {
+	if _, err := c.PutRole(ctx, "platform", RoleInput{ForeignID: "platform", Name: ptr("Platform"), Labels: Labels{"team": "infra"}}); err != nil {
 		t.Fatal(err)
 	}
-	if labels, ok := (*calls)[1].body["labels"].(map[string]any); !ok || len(labels) != 0 {
-		t.Errorf("empty labels were not sent: %v", (*calls)[1].body)
+	assertCall(t, (*calls)[1], http.MethodPut, "/api/v1/roles/platform")
+	if want := map[string]any{"foreign_id": "platform", "name": "Platform", "labels": map[string]any{"team": "infra"}}; !reflect.DeepEqual((*calls)[1].body, want) {
+		t.Errorf("body = %v, want %v", (*calls)[1].body, want)
 	}
 }
 
@@ -318,7 +319,7 @@ func TestErrors(t *testing.T) {
 		t.Fatalf("err = %v, want not found", err)
 	}
 
-	_, err = c.UpsertStaticSecret(ctx, StaticSecretInput{ForeignID: "bad"})
+	_, err = c.PutStaticSecret(ctx, "bad", StaticSecretInput{ForeignID: "bad"})
 	if IsNotFound(err) || err == nil {
 		t.Fatalf("err = %v", err)
 	}

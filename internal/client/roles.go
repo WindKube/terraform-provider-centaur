@@ -7,11 +7,11 @@ import (
 
 const roles = "roles"
 
-// RoleInput omits nil fields, which the Console keeps as stored.
+// RoleInput is sent whole: a nil Name clears the name and nil Labels clear the labels.
 type RoleInput struct {
 	ForeignID string  `json:"foreign_id"`
-	Name      *string `json:"name,omitempty"`
-	Labels    *Labels `json:"labels,omitempty"`
+	Name      *string `json:"name"`
+	Labels    Labels  `json:"labels"`
 }
 
 type Role struct {
@@ -30,9 +30,13 @@ func (c *Client) LookupRole(ctx context.Context, foreignID string) (*Role, error
 	return get[Role](ctx, c, lookupPath(roles, foreignID))
 }
 
-// UpsertRole creates or updates the role keyed by in.ForeignID.
-func (c *Client) UpsertRole(ctx context.Context, in RoleInput) (*Role, error) {
-	return write[Role](ctx, c, http.MethodPut, itemPath(roles, in.ForeignID), in)
+// PutRole writes the role addressed by id. An OID only updates; a foreign_id
+// upserts, so resources look it up before creating.
+func (c *Client) PutRole(ctx context.Context, id string, in RoleInput) (*Role, error) {
+	if in.Labels == nil {
+		in.Labels = Labels{}
+	}
+	return write[Role](ctx, c, http.MethodPut, itemPath(roles, id), in)
 }
 
 func (c *Client) DeleteRole(ctx context.Context, id string) error {

@@ -72,9 +72,10 @@ func (c *Client) LookupStaticSecret(ctx context.Context, foreignID string) (*Sta
 	return get[StaticSecret](ctx, c, lookupPath(staticSecrets, foreignID))
 }
 
-// UpsertStaticSecret creates or replaces the secret keyed by in.ForeignID.
-func (c *Client) UpsertStaticSecret(ctx context.Context, in StaticSecretInput) (*StaticSecret, error) {
-	return write[StaticSecret](ctx, c, http.MethodPut, itemPath(staticSecrets, in.ForeignID), in)
+// PutStaticSecret replaces the secret addressed by id with in. An OID only
+// updates; a foreign_id upserts, so resources look it up before creating.
+func (c *Client) PutStaticSecret(ctx context.Context, id string, in StaticSecretInput) (*StaticSecret, error) {
+	return write[StaticSecret](ctx, c, http.MethodPut, itemPath(staticSecrets, id), in)
 }
 
 func (c *Client) DeleteStaticSecret(ctx context.Context, id string) error {
