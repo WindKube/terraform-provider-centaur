@@ -74,12 +74,14 @@ Both must resolve to a value (config wins over env); otherwise `Configure` error
 
 Conventions for all resources: `id` is computed with `UseStateForUnknown`; references to other objects take OIDs (`centaur_role.x.id`, `data.centaur_principal.x.id`); `404` on read removes the resource from state; every resource supports `terraform import` and `import {}` blocks.
 
+Create never adopts an existing object. The API's upserts and idempotent `POST`s would silently take over a Console-made secret, the `infra` role or an existing grant, and the next destroy would delete it. So every Create first looks the object up (`GET .../lookup/{foreign_id}`, or the grantee's grant/role list) and fails with "already exists, import it" if found; only on `404` does it write. Update and Delete always address the object by OID. The lookup-then-write race is accepted: the window is one request, and losing it means adopting what another writer created a moment earlier.
+
 ### `centaur_static_secret`
 
 | Attribute | Type | Mode | Notes |
 |---|---|---|---|
 | `id` | string | computed | `ssr_...` |
-| `foreign_id` | string | required, ForceNew | Validated URL-safe, not `ssr_`-prefixed. Upsert key. |
+| `foreign_id` | string | required, ForceNew | Validated URL-safe, not `ssr_`-prefixed, and not `infra-`-prefixed (api-rs owns and rewrites those). |
 | `name`, `description` | string | optional | |
 | `labels` | map(string) | optional, computed | Defaults to `{}`. |
 | `kind` | string | optional, computed | `custom` (default) or `github_token`. |
@@ -107,7 +109,7 @@ Conventions for all resources: `id` is computed with `UseStateForUnknown`; refer
 | `value_wo` | string, write-only | `control_plane` |
 | `value_wo_version` | number | `control_plane`, with `value_wo` |
 
-- Create and update both `PUT /static_secrets/{foreign_id}` with the full document (always including `source`, `rules` and `labels`, since omitted keys are cleared); read uses `GET /static_secrets/{id}`.
+- Create: lookup, then `PUT /static_secrets/{foreign_id}`. Update: `PUT /static_secrets/{id}`. Both send the full document (always including `source`, `rules` and `labels`, since omitted keys are cleared). Read: `GET /static_secrets/{id}`.
 - `ValidateConfig` mirrors the server's rules (one of inject/replace, host xor cidr, method enum, `github_token` confinement, `value*` only with `control_plane`) so mistakes fail at plan time. `ModifyPlan` fills the `github_token` defaults for `replace_config` and `rules` when they're unset, so the plan matches what the server stores.
 - Secret values: only `control_plane` carries one. `value_wo` (Terraform ≥ 1.11) is the recommended form: it is read from config on every apply and never stored; bump `value_wo_version` to push a new value. `value` is the fallback for older Terraform/OpenTofu and lands in state (sensitive). They conflict; exactly one is required for `control_plane`. Because every bearer `PUT` must resend the secret, any update of a `control_plane` secret sends the configured value.
 - Drift: the API never returns the value, so value drift is undetectable; everything else is compared on read. Empty and null lists (`http_methods`, `paths`, `match_headers`) are normalised so they don't flap.
@@ -118,12 +120,12 @@ Conventions for all resources: `id` is computed with `UseStateForUnknown`; refer
 | Attribute | Type | Mode | Notes |
 |---|---|---|---|
 | `id` | string | computed | `role_...` |
-| `foreign_id` | string | required, ForceNew | Upsert key. |
-| `name` | string | optional, computed | Sent only when set. |
-| `labels` | map(string) | optional, computed | Sent only when set; omitted keeps the stored labels. |
+| `foreign_id` | string | required, ForceNew | |
+| `name` | string | optional | Always sent; removing it clears the name. |
+| `labels` | map(string) | optional | Always sent (`{}` when unset), so removing labels clears them. |
 
-- Create/update: `PUT /roles/{foreign_id}`. Delete: `DELETE /roles/{id}` (cascades its grants and assignments).
-- Import ID: OID or foreign_id (`terraform import centaur_role.infra infra`). For `infra`, prefer `data "centaur_role"`; if it's imported, leave `name`/`labels` unset (api-rs rewrites them on every restart) and add `prevent_destroy`, because destroying it drops every principal's default access.
+- Create: lookup, then `PUT /roles/{foreign_id}`. Update: `PUT /roles/{id}`. Delete: `DELETE /roles/{id}` (cascades its grants and assignments).
+- Import ID: OID or foreign_id. Reference `infra` with `data "centaur_role"`, not this resource: api-rs rewrites its name and labels on every restart, and destroying it drops every principal's default access. If it is imported anyway, it needs `name = "Infra"`, `labels = { managed-by = "centaur" }` and `prevent_destroy`.
 - `slack_channel_permissions` is left out of v1; omitting the key in a `PUT` leaves it untouched.
 
 ### `centaur_role_secret_grant` and `centaur_principal_secret_grant`
@@ -134,9 +136,9 @@ Conventions for all resources: `id` is computed with `UseStateForUnknown`; refer
 | `role_id` / `principal_id` | string | required, ForceNew | Grantee OID. |
 | `secret_id` | string | required, ForceNew | Secret OID. The grant key (`static_secret_id`, `gcp_auth_secret_id`, ...) is derived from the prefix, so non-static kinds work once they have resources. v1 validates `ssr_` only. |
 
-- Create: `POST /grants`. Read: `GET /grants/{id}`. Delete: `DELETE /grants/{id}`, `404` ignored.
+- Create: `GET /roles/{id}/grants` (or `/principals/{id}/grants`); an existing grant for the pair fails with "import it"; otherwise `POST /grants`. Read: `GET /grants/{id}`. Delete: `DELETE /grants/{id}`, `404` ignored.
 - Two resources rather than one `centaur_grant` keep each grantee's required attribute explicit in the schema.
-- Create adopts an existing grant for the same pair. Two Terraform resources (or a Terraform resource and the Console UI) on the same pair share one grant, and destroying either revokes it. Documented, not prevented.
+- Because Create refuses an existing grant, two Terraform resources can't share one. A grant made in the Console UI must be imported before Terraform manages it.
 - Import ID: `grant_...`, or `<grantee>/<secret>` where each part is an OID or foreign_id (resolved via lookup, then `GET /roles/{id}/grants` or `/principals/{id}/grants`).
 
 ### `centaur_principal_role`
@@ -147,7 +149,7 @@ Conventions for all resources: `id` is computed with `UseStateForUnknown`; refer
 | `principal_id` | string | required, ForceNew | Principal OID. |
 | `role_id` | string | required, ForceNew | Role OID. |
 
-- Create: `POST /principals/{p}/roles`. Read: `GET /principals/{p}/roles`, absent role removes it from state. Delete: `DELETE /principals/{p}/roles/{r}`, `404` ignored.
+- Create: `GET /principals/{p}/roles`; an existing assignment fails with "import it" (every new principal already holds `infra`); otherwise `POST /principals/{p}/roles`. Read: `GET /principals/{p}/roles`, absent role removes it from state. Delete: `DELETE /principals/{p}/roles/{r}`, `404` ignored.
 - Import ID: `<principal>/<role>`, each an OID or foreign_id.
 - Removing the default `infra` assignment is permanent: defaults are only applied when a principal is created.
 

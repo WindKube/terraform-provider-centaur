@@ -8,6 +8,7 @@
 - `PUT /<collection>/{foreign_id}` is an upsert and creates missing records; `PUT /<collection>/{oid}` only updates. Use the OID when a write must not create anything (principals especially).
 - Grants take OIDs only. A foreign_id in `role_id`/`static_secret_id` is a `404`, not a lookup.
 - `POST /grants` and `POST /principals/{id}/roles` are idempotent and silently adopt an existing grant/assignment.
+- Resource Create must look the object up first and fail with "already exists, import it"; never let an upsert or idempotent `POST` adopt a Console-made object. Update and Delete go by OID.
 - A bearer `PUT` of a `control_plane` secret must resend `source.secret`; only the Console UI's PATCH keeps the stored value.
 - `kind = "github_token"` makes the server fill `replace_config` and three host rules when omitted, and reject anything else. Plan the same defaults or the resource drifts.
 - api-rs rewrites the `infra` role's `name`/`labels` on every start and owns secrets with foreign_ids `infra-*`. Don't manage those from Terraform.
