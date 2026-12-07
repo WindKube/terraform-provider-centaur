@@ -19,7 +19,18 @@
 
 - Labels come back as scalar JSON (numbers, booleans); decode them with `client.Labels`, not `map[string]string`.
 - `make generate` (tfplugindocs) only rewrites the files it manages, so `docs/design.md` survives it and `make docs-validate` accepts it.
-- Acceptance tests (`TestAcc*`, `make testacc`) skip without `TF_ACC=1` and need `CENTAUR_ENDPOINT` plus an admin `CENTAUR_API_KEY`. Use `testAccClient` to arrange state out of band, e.g. principals, which the provider never creates.
+- Acceptance tests (`TestAcc*`, `make testacc`) skip without `TF_ACC=1`. With `TF_ACC=1` and no `CENTAUR_ENDPOINT`, `TestMain` starts a real Console in Docker (`internal/acctest`) and sets `CENTAUR_ENDPOINT`/`CENTAUR_API_KEY`; set both to use an existing Console instead. Use `testAccClient` to arrange state out of band, e.g. principals, which the provider never creates.
+
+## Acceptance stack gotchas (`internal/acctest`)
+
+- The stack is api-rs (it serves the Console and `/api/v1`; iron-control runs in-process), Postgres with pgvector plus a second `console` database, and k3s. There is no separate Console image.
+- api-rs exits at startup without a Kubernetes API that has the agent-sandbox `Sandbox` CRD. k3s runs with `--disable-agent`: only the API server, no kubelet, so it also works under rootless Docker. The CRD is vendored from the same Centaur tag.
+- Without a workflow discovery service api-rs retries discovery forever and `/readyz` never returns 200, but the Console API works. The harness waits for the `workflow discovery failed at startup` log, which comes after the Console migration, admin bootstrap and the Kubernetes checks.
+- `IRON_CONTROL_URL`, `IRON_CONTROL_PROXY_SYNC_URL` and `WORKFLOW_DISCOVERY_URL` are required but only reach sandboxes, so they are dummies.
+- There is no API key seed. `CENTAUR_CONSOLE_INITIAL_USER_*` creates an admin on an empty DB; the harness signs in (`POST /login`) and creates a key on `POST /api/v1/console/api_keys`.
+- Console pages and cookie-session writes answer only on `CENTAUR_CONSOLE_PUBLIC_URL`'s host and need that exact `Origin`, so the harness sends a fixed public `Host`/`Origin`. The bearer API ignores the host.
+- API keys cannot reach `console.admin` routes (system settings, user approval, API clients).
+- Pin: `acctest.CentaurVersion` (a release tag; images are published for `v*` tags). Bump with `make update-centaur VERSION=v...`, which also re-vendors the CRD.
 - The CI golangci-lint version is pinned in the workflow; locally run the same one (`mise x golangci-lint@2.15.0 -- golangci-lint run` if the shim has no version).
 
 ## CI and releases
