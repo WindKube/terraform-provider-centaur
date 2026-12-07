@@ -108,6 +108,7 @@ func (p *CentaurProvider) DataSources(_ context.Context) []func() datasource.Dat
 	return []func() datasource.DataSource{
 		NewPrincipalDataSource,
 		NewRoleDataSource,
+		NewStaticSecretDataSource,
 	}
 }
 
