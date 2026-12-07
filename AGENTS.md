@@ -22,6 +22,7 @@
 - Acceptance tests (`TestAcc*`, `make testacc`) skip without `TF_ACC=1`. With `TF_ACC=1` and no `CENTAUR_ENDPOINT`, `TestMain` starts a real Console in Docker (`internal/acctest`) and sets `CENTAUR_ENDPOINT`/`CENTAUR_API_KEY`; set both to use an existing Console instead. Use `testAccClient` to arrange state out of band, e.g. principals, which the provider never creates.
 - Acceptance fixtures (`access_fixtures_test.go`) call `testAccSkip` first: they run before `resource.Test` gets the chance to skip without `TF_ACC`. Test principals are made with bearer `POST /principals` (`kind` defaults to `unknown`, default roles such as `infra` are assigned); the bearer API has no principal `DELETE`, so they outlive the test. Give everything a random `tfacc-*` foreign_id and use `resource.ParallelTest`.
 - A step whose config fails validation must not be the last step: the post-test destroy reuses the last config.
+- `centaur_principal_sandbox_access` fields are Optional+Computed with `UseStateForUnknown`: unset fields plan the refreshed value, so Console changes to them never show as drift and resending them is a no-op.
 
 ## Acceptance stack gotchas (`internal/acctest`)
 

@@ -96,6 +96,7 @@ func (p *CentaurProvider) Configure(ctx context.Context, req provider.ConfigureR
 func (p *CentaurProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewPrincipalRoleResource,
+		NewPrincipalSandboxAccessResource,
 		NewPrincipalSecretGrantResource,
 		NewRoleResource,
 		NewRoleSecretGrantResource,
