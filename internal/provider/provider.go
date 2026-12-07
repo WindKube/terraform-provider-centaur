@@ -100,6 +100,7 @@ func (p *CentaurProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewPrincipalSecretGrantResource,
 		NewRoleResource,
 		NewRoleSecretGrantResource,
+		NewStaticSecretResource,
 	}
 }
 

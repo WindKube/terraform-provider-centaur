@@ -13,12 +13,16 @@
 - `kind = "github_token"` makes the server fill `replace_config` and three host rules when omitted, and reject anything else. Plan the same defaults or the resource drifts.
 - api-rs rewrites the `infra` role's `name`/`labels` on every start and owns secrets with foreign_ids `infra-*`. Don't manage those from Terraform.
 - Principal responses fold `centaur.sandbox_repo_cache` into `labels` and omit `kind`.
+- `github_token` canonicalises `replace_config` only when it is exactly `{proxy_value: GITHUB_TOKEN, match_headers: [Authorization]}` with `require` false or absent; any other key, even `match_body = false`, is a `422`. It fills the three default rules only when no rules are sent, so `rules = []` can't mean "none".
 - Secret `PUT` replaces the whole document: omitted `source`, `rules` or `labels` are cleared. Role and principal `PUT`s keep omitted keys. Always send the full secret.
 
 ## Repo gotchas
 
 - Labels come back as scalar JSON (numbers, booleans); decode them with `client.Labels`, not `map[string]string`.
 - `make generate` (tfplugindocs) only rewrites the files it manages, so `docs/design.md` survives it and `make docs-validate` accepts it.
+- Plan-time validation tests use `resource.UnitTest` with `PlanOnly` and a dummy provider config: `Configure` makes no request, and planning a new resource never calls the API.
+- Write-only attributes (`value_wo`) are null in the plan and state; read them from `req.Config` in Create/Update.
+- The API returns `[]` for both omitted and empty lists; map them back to whatever the plan or state had (`stringsList`) or empty lists flap against null.
 - Acceptance tests (`TestAcc*`, `make testacc`) skip without `TF_ACC=1`. With `TF_ACC=1` and no `CENTAUR_ENDPOINT`, `TestMain` starts a real Console in Docker (`internal/acctest`) and sets `CENTAUR_ENDPOINT`/`CENTAUR_API_KEY`; set both to use an existing Console instead. Use `testAccClient` to arrange state out of band, e.g. principals, which the provider never creates.
 - Acceptance fixtures (`access_fixtures_test.go`) call `testAccSkip` first: they run before `resource.Test` gets the chance to skip without `TF_ACC`. Test principals are made with bearer `POST /principals` (`kind` defaults to `unknown`, default roles such as `infra` are assigned); the bearer API has no principal `DELETE`, so they outlive the test. Give everything a random `tfacc-*` foreign_id and use `resource.ParallelTest`.
 - A step whose config fails validation must not be the last step: the post-test destroy reuses the last config.

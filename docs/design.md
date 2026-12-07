@@ -86,7 +86,7 @@ Create never adopts an existing object. The API's upserts and idempotent `POST`s
 | `labels` | map(string) | optional, computed | Defaults to `{}`. |
 | `kind` | string | optional, computed | `custom` (default) or `github_token`. |
 | `inject_config` | object | optional | `header`, `query_param` (exactly one), `formatter`. Conflicts with `replace_config`. |
-| `replace_config` | object | optional, computed | `proxy_value` (required), `match_headers` list(string), `match_body`, `match_path`, `match_query`, `require` bool. |
+| `replace_config` | object | optional, computed | `proxy_value` (required), `match_headers` list(string), `match_body`, `match_path`, `match_query`, `require` bool. `require` is also computed: `github_token` stores `false` when it is unset. |
 | `source` | object | required | See below. |
 | `rules` | list(object) | optional, computed | `host`, `cidr`, `http_methods` list(string), `paths` list(string). Ordered. |
 
@@ -110,7 +110,7 @@ Create never adopts an existing object. The API's upserts and idempotent `POST`s
 | `value_wo_version` | number | `control_plane`, with `value_wo` |
 
 - Create: lookup, then `PUT /static_secrets/{foreign_id}`. Update: `PUT /static_secrets/{id}`. Both send the full document (always including `source`, `rules` and `labels`, since omitted keys are cleared). Read: `GET /static_secrets/{id}`.
-- `ValidateConfig` mirrors the server's rules (one of inject/replace, host xor cidr, method enum, `github_token` confinement, `value*` only with `control_plane`) so mistakes fail at plan time. `ModifyPlan` fills the `github_token` defaults for `replace_config` and `rules` when they're unset, so the plan matches what the server stores.
+- `ValidateConfig` mirrors the server's rules (one of inject/replace, host xor cidr, method enum, `github_token` confinement, `value*` only with `control_plane`) so mistakes fail at plan time. `ModifyPlan` resolves `replace_config` and `rules` from config and fills the `github_token` defaults when they're unset (and `require = false` when only that is unset), so the plan matches what the server stores and nothing is left `(known after apply)`.
 - Secret values: only `control_plane` carries one. `value_wo` (Terraform ≥ 1.11) is the recommended form: it is read from config on every apply and never stored; bump `value_wo_version` to push a new value. `value` is the fallback for older Terraform/OpenTofu and lands in state (sensitive). They conflict; exactly one is required for `control_plane`. Because every bearer `PUT` must resend the secret, any update of a `control_plane` secret sends the configured value.
 - Drift: the API never returns the value, so value drift is undetectable; everything else is compared on read. Empty and null lists (`http_methods`, `paths`, `match_headers`) are normalised so they don't flap.
 - Import ID: OID or foreign_id. An imported `control_plane` secret needs `value`/`value_wo` in config before its next update.
