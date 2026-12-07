@@ -82,8 +82,7 @@ jobs:
           cache: true
       - run: go test -race -cover ./...
 
-  # Placeholder: starting a Centaur Console (and exporting CENTAUR_ENDPOINT and
-  # CENTAUR_API_KEY) is owned by the e2e work. Until then the TestAcc* tests skip.
+  # TestMain starts the Centaur stack in Docker (internal/acctest).
   acceptance:
     name: Acceptance
     needs: build
@@ -102,14 +101,7 @@ jobs:
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_wrapper: false
-      - name: Acceptance tests
-        run: |
-          if [ -z "${CENTAUR_ENDPOINT:-}" ]; then
-            echo "::notice::No Centaur Console for acceptance tests yet; running unit tests only."
-            go test ./...
-          else
-            make testacc
-          fi
+      - run: make testacc
 
   actionlint:
     name: actionlint
