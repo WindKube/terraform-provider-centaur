@@ -14,3 +14,10 @@
 - api-rs rewrites the `infra` role's `name`/`labels` on every start and owns secrets with foreign_ids `infra-*`. Don't manage those from Terraform.
 - Principal responses fold `centaur.sandbox_repo_cache` into `labels` and omit `kind`.
 - Secret `PUT` replaces the whole document: omitted `source`, `rules` or `labels` are cleared. Role and principal `PUT`s keep omitted keys. Always send the full secret.
+
+## Repo gotchas
+
+- Labels come back as scalar JSON (numbers, booleans); decode them with `client.Labels`, not `map[string]string`.
+- `make generate` (tfplugindocs) only rewrites the files it manages, so `docs/design.md` survives it and `make docs-validate` accepts it.
+- Acceptance tests (`TestAcc*`, `make testacc`) skip without `TF_ACC=1` and need `CENTAUR_ENDPOINT` plus an admin `CENTAUR_API_KEY`. Use `testAccClient` to arrange state out of band, e.g. principals, which the provider never creates.
+- The CI golangci-lint version is pinned in the workflow; locally run the same one (`mise x golangci-lint@2.15.0 -- golangci-lint run` if the shim has no version).
