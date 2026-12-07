@@ -98,7 +98,10 @@ func (p *CentaurProvider) Resources(_ context.Context) []func() resource.Resourc
 }
 
 func (p *CentaurProvider) DataSources(_ context.Context) []func() datasource.DataSource {
-	return []func() datasource.DataSource{}
+	return []func() datasource.DataSource{
+		NewPrincipalDataSource,
+		NewRoleDataSource,
+	}
 }
 
 func stringWithEnv(v types.String, env string) string {
