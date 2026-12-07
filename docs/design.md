@@ -177,7 +177,7 @@ All take exactly one of `id` / `foreign_id` and fail with a clear error on `404`
 
 | Name | Reads | Computed attributes |
 |---|---|---|
-| `centaur_principal` | `GET /principals/{oid}` or `/principals/lookup/{foreign_id}` | `name`, `labels`, the five sandbox fields, `role_ids` (from `/principals/{oid}/roles`) |
+| `centaur_principal` | `GET /principals/{oid}` or `/principals/lookup/{foreign_id}` | `name`, `labels` (without the folded-in `centaur.sandbox_repo_cache`, which is `repo_cache`), the five sandbox fields (named as in `centaur_principal_sandbox_access`), `role_ids` (set, from `/principals/{oid}/roles`) |
 | `centaur_role` | `GET /roles/{oid}` or `/roles/lookup/{foreign_id}` | `name`, `labels` |
 | `centaur_static_secret` | `GET /static_secrets/{oid}` or `/lookup/{foreign_id}` | Everything in the resource except `value*`. |
 
