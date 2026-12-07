@@ -217,6 +217,68 @@ func TestAccStaticSecret_sources(t *testing.T) {
 	})
 }
 
+func TestAccStaticSecret_customReplace(t *testing.T) {
+	fid := testAccForeignID()
+	addr := "centaur_static_secret.test"
+	config := func(conf string) string {
+		return fmt.Sprintf(`
+resource "centaur_static_secret" "test" {
+  foreign_id = %q
+  %s
+  source     = { type = "env", var = "API_KEY" }
+  rules      = [{ host = "api.example.com" }]
+}
+`, fid, conf)
+	}
+	update := resource.ConfigPlanChecks{
+		PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate)},
+	}
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckStaticSecretDestroyed(t, fid),
+		Steps: []resource.TestStep{
+			{Config: config(`inject_config = { header = "X-Api-Key" }`)},
+			{
+				Config:           config(`replace_config = { proxy_value = "PLACEHOLDER", match_headers = ["X-Api-Key"] }`),
+				ConfigPlanChecks: update,
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("inject_config"), knownvalue.Null()),
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("replace_config"), knownvalue.ObjectExact(map[string]knownvalue.Check{
+						"proxy_value":   knownvalue.StringExact("PLACEHOLDER"),
+						"match_headers": knownvalue.ListExact([]knownvalue.Check{knownvalue.StringExact("X-Api-Key")}),
+						"match_body":    knownvalue.Null(),
+						"match_path":    knownvalue.Null(),
+						"match_query":   knownvalue.Null(),
+						"require":       knownvalue.Null(),
+					})),
+				},
+			},
+			{
+				ResourceName:      addr,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           config(`replace_config = { proxy_value = "PLACEHOLDER", match_headers = [], match_body = true, match_path = false, match_query = true, require = true }`),
+				ConfigPlanChecks: update,
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("replace_config").AtMapKey("match_headers"), knownvalue.ListSizeExact(0)),
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("replace_config").AtMapKey("match_path"), knownvalue.Bool(false)),
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("replace_config").AtMapKey("require"), knownvalue.Bool(true)),
+				},
+			},
+			{
+				Config:           config(`inject_config = { query_param = "key" }`),
+				ConfigPlanChecks: update,
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("replace_config"), knownvalue.Null()),
+				},
+			},
+		},
+	})
+}
+
 func TestAccStaticSecret_writeOnlyValue(t *testing.T) {
 	fid := testAccForeignID()
 	addr := "centaur_static_secret.test"
