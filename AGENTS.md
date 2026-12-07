@@ -37,7 +37,7 @@
 - There is no API key seed. `CENTAUR_CONSOLE_INITIAL_USER_*` creates an admin on an empty DB; the harness signs in (`POST /login`) and creates a key on `POST /api/v1/console/api_keys`.
 - Console pages and cookie-session writes answer only on `CENTAUR_CONSOLE_PUBLIC_URL`'s host and need that exact `Origin`, so the harness sends a fixed public `Host`/`Origin`. The bearer API ignores the host.
 - API keys cannot reach `console.admin` routes (system settings, user approval, API clients).
-- Pin: `acctest.CentaurVersion` (a release tag; images are published for `v*` tags). Bump with `make update-centaur VERSION=v...`, which also re-vendors the CRD.
+- Pin: `acctest.CentaurVersion` (a release tag; images are published for `v*` tags). Bump with `make update-centaur VERSION=v...`, which also re-vendors the CRD and rewrites the tested version in the README alert.
 - The CI golangci-lint version is pinned in the workflow; locally run the same one (`mise x golangci-lint@2.15.0 -- golangci-lint run` if the shim has no version).
 
 ## CI and releases
