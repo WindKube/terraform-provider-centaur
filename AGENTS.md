@@ -1,0 +1,14 @@
+# AGENTS.md
+
+`docs/design.md` is the contract for schemas, IDs and API behaviour. Read it before adding a resource.
+
+## Centaur API gotchas
+
+- There is no OpenAPI spec. The source of truth is upstream `services/console/docs/API.md` plus the Rust handlers in `crates/centaur-api-server/src/console/areas/` and request types in `crates/centaur-console-db/src/areas/`.
+- `PUT /<collection>/{foreign_id}` is an upsert and creates missing records; `PUT /<collection>/{oid}` only updates. Use the OID when a write must not create anything (principals especially).
+- Grants take OIDs only. A foreign_id in `role_id`/`static_secret_id` is a `404`, not a lookup.
+- `POST /grants` and `POST /principals/{id}/roles` are idempotent and silently adopt an existing grant/assignment.
+- A bearer `PUT` of a `control_plane` secret must resend `source.secret`; only the Console UI's PATCH keeps the stored value.
+- `kind = "github_token"` makes the server fill `replace_config` and three host rules when omitted, and reject anything else. Plan the same defaults or the resource drifts.
+- api-rs rewrites the `infra` role's `name`/`labels` on every start and owns secrets with foreign_ids `infra-*`. Don't manage those from Terraform.
+- Principal responses fold `centaur.sandbox_repo_cache` into `labels` and omit `kind`.
