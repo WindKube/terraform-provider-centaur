@@ -71,3 +71,27 @@ func testAccRole(t *testing.T) *client.Role {
 	})
 	return role
 }
+
+func testAccStaticSecret(t *testing.T) *client.StaticSecret {
+	t.Helper()
+	testAccSkip(t)
+	c := testAccClient(t)
+	fid := testAccName("secret")
+	header := "X-Tfacc"
+	secret, err := c.PutStaticSecret(context.Background(), fid, client.StaticSecretInput{
+		ForeignID:    fid,
+		Labels:       client.Labels{},
+		InjectConfig: &client.InjectConfig{Header: &header},
+		Source:       &client.SecretSource{SourceType: "env", Config: map[string]any{"var": "TFACC_SECRET"}},
+		Rules:        []client.RequestRule{{Host: new("tfacc.example.com")}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := c.DeleteStaticSecret(context.Background(), secret.ID); err != nil && !client.IsNotFound(err) {
+			t.Errorf("deleting static secret %s: %v", secret.ID, err)
+		}
+	})
+	return secret
+}

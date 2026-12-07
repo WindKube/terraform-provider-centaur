@@ -9,6 +9,9 @@ import (
 	"testing"
 
 	"github.com/WindKube/terraform-provider-centaur/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 func TestPrincipalLabelsDropsRepoCache(t *testing.T) {
@@ -59,5 +62,25 @@ func TestResolveIDs(t *testing.T) {
 
 	if _, err := resolveRoleID(ctx, c, "missing"); !client.IsNotFound(err) {
 		t.Errorf("err = %v, want not found", err)
+	}
+}
+
+func TestOIDValidators(t *testing.T) {
+	for _, tc := range []struct {
+		v     validator.String
+		value string
+		ok    bool
+	}{
+		{oidValidator(staticSecretPrefix), "ssr_abc", true},
+		{oidValidator(staticSecretPrefix), "github-token", false},
+		{oidValidator(staticSecretPrefix), "ssr_", false},
+		{noPrefix{roleOIDPrefix}, "platform", true},
+		{noPrefix{roleOIDPrefix}, "role_x", false},
+	} {
+		var resp validator.StringResponse
+		tc.v.ValidateString(context.Background(), validator.StringRequest{Path: path.Root("x"), ConfigValue: types.StringValue(tc.value)}, &resp)
+		if resp.Diagnostics.HasError() == tc.ok {
+			t.Errorf("%T(%q): errors = %v, want ok = %v", tc.v, tc.value, resp.Diagnostics, tc.ok)
+		}
 	}
 }

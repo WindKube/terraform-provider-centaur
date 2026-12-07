@@ -3,16 +3,21 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/WindKube/terraform-provider-centaur/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 const (
 	principalOIDPrefix = "prn_"
 	roleOIDPrefix      = "role_"
+	grantOIDPrefix     = "grant_"
+	staticSecretPrefix = "ssr_"
 
 	// repoCacheLabel is folded into every principal's labels by the bearer API.
 	repoCacheLabel = "centaur.sandbox_repo_cache"
@@ -69,4 +74,20 @@ func resolveRoleID(ctx context.Context, c *client.Client, ref string) (string, e
 		return "", fmt.Errorf("looking up role %q: %w", ref, err)
 	}
 	return r.ID, nil
+}
+
+// resolveStaticSecretID turns a static secret OID or foreign_id into its OID.
+func resolveStaticSecretID(ctx context.Context, c *client.Client, ref string) (string, error) {
+	if strings.HasPrefix(ref, staticSecretPrefix) {
+		return ref, nil
+	}
+	s, err := c.LookupStaticSecret(ctx, ref)
+	if err != nil {
+		return "", fmt.Errorf("looking up static secret %q: %w", ref, err)
+	}
+	return s.ID, nil
+}
+
+func oidValidator(prefix string) validator.String {
+	return stringvalidator.RegexMatches(regexp.MustCompile(`^`+regexp.QuoteMeta(prefix)+`\S+$`), "must be an OID starting with "+prefix)
 }
