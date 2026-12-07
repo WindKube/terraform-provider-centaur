@@ -47,7 +47,9 @@ Static secret payload (request and response, response adds `id`, `created_at`, `
 
 - Exactly one of `inject_config` / `replace_config`; `inject_config` takes exactly one of `header` / `query_param`.
 - `source_type` ∈ `env` (`var`), `aws_sm` (`secret_id`, `region`), `aws_ssm` (`name`, `region`, `with_decryption`), `1password` (`secret_ref`, `token_env`), `1password_connect` (`secret_ref`, `host_env`, `token_env`), `control_plane` (no config), `token_broker` (`credential_id`). Every type also accepts `json_key` and `ttl`. Unknown keys are `422`.
-- Rules: exactly one of `host` / `cidr`; `http_methods` ⊂ `GET HEAD POST PUT PATCH DELETE OPTIONS CONNECT *`; `paths` start with `/`. Order is significant (`position`); `source` and `rules` are replaced wholesale on every `PUT`.
+- Config values are stored as given (no type checks). The Console form sends the reference key, `region` and `json_key` as strings; upstream's proxy model types `ttl` as a duration string; `with_decryption` is a boolean.
+- Rules: exactly one of `host` / `cidr`; `http_methods` ⊂ `GET HEAD POST PUT PATCH DELETE OPTIONS CONNECT *`; `paths` start with `/`. Order is significant (`position`).
+- `PUT` replaces the whole document (`write.rs` `replace_nested` deletes and reinserts the source and rules; `Document::from_payload` defaults omitted `labels` to `{}`). An omitted `source`, `rules` or `labels` is cleared, not kept. Changing `source_type` is a plain replacement of the source row, so it works in place.
 - `kind = "github_token"` (the UI calls it "profile"): the server fills `replace_config = {proxy_value: GITHUB_TOKEN, match_headers: [Authorization], require: false}` and rules `api.github.com`, `github.com`, `api.githubcopilot.com` when they're omitted, and rejects anything else (no inject, rules only on those hosts, no cidr/methods/paths).
 - `control_plane`: `secret` is required on every bearer `PUT` (only the Console UI's PATCH retains the stored value), is never returned, and is rejected for other source types.
 
@@ -83,10 +85,29 @@ Conventions for all resources: `id` is computed with `UseStateForUnknown`; refer
 | `kind` | string | optional, computed | `custom` (default) or `github_token`. |
 | `inject_config` | object | optional | `header`, `query_param` (exactly one), `formatter`. Conflicts with `replace_config`. |
 | `replace_config` | object | optional, computed | `proxy_value` (required), `match_headers` list(string), `match_body`, `match_path`, `match_query`, `require` bool. |
-| `source` | object | required | `type` (required), `config` map(string), `value` (sensitive), `value_wo` (write-only), `value_wo_version` (number). |
+| `source` | object | required | See below. |
 | `rules` | list(object) | optional, computed | `host`, `cidr`, `http_methods` list(string), `paths` list(string). Ordered. |
 
-- Create and update both `PUT /static_secrets/{foreign_id}` with the full document; read uses `GET /static_secrets/{id}`.
+`source` is typed per backend instead of a free-form map:
+
+| Attribute | Type | Allowed for |
+|---|---|---|
+| `type` | string, required | `env`, `aws_sm`, `aws_ssm`, `1password`, `1password_connect`, `control_plane`, `token_broker`. Updatable in place. |
+| `var` | string | `env` (required) |
+| `secret_id` | string | `aws_sm` (required) |
+| `name` | string | `aws_ssm` (required) |
+| `region` | string | `aws_sm`, `aws_ssm` |
+| `with_decryption` | bool | `aws_ssm` |
+| `secret_ref` | string | `1password`, `1password_connect` (required) |
+| `token_env` | string | `1password`, `1password_connect` |
+| `host_env` | string | `1password_connect` |
+| `credential_id` | string | `token_broker` (required): `bcr_...` or broker credential foreign_id |
+| `json_key`, `ttl` | string | all except `control_plane` |
+| `value` | string, sensitive | `control_plane` |
+| `value_wo` | string, write-only | `control_plane` |
+| `value_wo_version` | number | `control_plane`, with `value_wo` |
+
+- Create and update both `PUT /static_secrets/{foreign_id}` with the full document (always including `source`, `rules` and `labels`, since omitted keys are cleared); read uses `GET /static_secrets/{id}`.
 - `ValidateConfig` mirrors the server's rules (one of inject/replace, host xor cidr, method enum, `github_token` confinement, `value*` only with `control_plane`) so mistakes fail at plan time. `ModifyPlan` fills the `github_token` defaults for `replace_config` and `rules` when they're unset, so the plan matches what the server stores.
 - Secret values: only `control_plane` carries one. `value_wo` (Terraform ≥ 1.11) is the recommended form: it is read from config on every apply and never stored; bump `value_wo_version` to push a new value. `value` is the fallback for older Terraform/OpenTofu and lands in state (sensitive). They conflict; exactly one is required for `control_plane`. Because every bearer `PUT` must resend the secret, any update of a `control_plane` secret sends the configured value.
 - Drift: the API never returns the value, so value drift is undetectable; everything else is compared on read. Empty and null lists (`http_methods`, `paths`, `match_headers`) are normalised so they don't flap.
@@ -143,7 +164,7 @@ Conventions for all resources: `id` is computed with `UseStateForUnknown`; refer
 | `workflows_write_enabled` | bool | optional, computed | |
 
 - A settings resource over five fields of an existing principal. Create/update: `PUT /principals/{oid}` with only the configured fields, always by OID so a typo `404`s instead of creating a principal. Read: `GET /principals/{oid}`.
-- Delete removes it from state and leaves the values as they are (the bearer API can't read the system defaults to restore). See open questions.
+- Destroy only removes it from state and leaves the principal's values as they are: the bearer API can't read the Console defaults (system settings are console-only), so there is nothing reliable to reset to. The resource docs say so.
 - Import ID: principal OID or foreign_id.
 
 No `centaur_principal` resource: principals are created by Centaur when first used, and a `PUT` by foreign_id would create placeholder principals with a guessed `kind`.
@@ -204,11 +225,13 @@ resource "centaur_role_secret_grant" "infra_github_token" {
 - Unit: client against `httptest`; schema/validator tests in the provider package.
 - Acceptance: `TF_ACC=1` with `CENTAUR_ENDPOINT` and `CENTAUR_API_KEY` against a real Console at the baseline chart version. `make testacc` and the CI `acceptance` job are the hook; standing up the Console (kind + chart, or the upstream e2e compose stack) is owned by the e2e work. Tests use random `tfacc-*` foreign_ids and principals created up front with `PUT /principals/{foreign_id}` from test setup, never from the provider.
 
-## Open questions
+## Settled questions
 
-1. Does a bearer `PUT` that omits `source` clear it or keep it? The provider always sends `source`, so it only matters for import of unusual records; confirm in e2e.
-2. `source.config` values are typed as strings. `with_decryption` and `ttl` might need JSON booleans/numbers for the proxy; confirm and coerce known keys if so.
-3. Can a static secret's `source.type` change in place (API.md calls it immutable, the write path replaces the source row)? If e2e shows a `422`, mark `source.type` ForceNew.
-4. Should deleting `centaur_principal_sandbox_access` reset the fields to the Console defaults? That needs a bearer read of system settings, which doesn't exist today.
-5. Slack channel permissions on roles and principals and the other secret kinds (GCP, AWS, OAuth, PG DSN, HMAC) are out of v1; the grant resources already accept their OIDs by prefix.
-6. Bearer principal responses omit `kind`; the data source can't expose it until upstream adds it.
+Answered from upstream source at the baseline commit.
+
+1. A bearer `PUT` that omits `source` clears it: the write replaces the whole document (`replace_nested`). The provider always sends `source`, `rules` and `labels`. Roles and principals differ: their drafts only apply keys that are present, so omitted keys are kept.
+2. `source.config` is typed per backend (see `source` above): strings everywhere, `with_decryption` a bool, `ttl` a duration string, matching the Console form and upstream's proxy model.
+3. `source.type` can change in place; the source row is deleted and reinserted on every write. No `RequiresReplace`.
+4. Destroying `centaur_principal_sandbox_access` only removes it from state; the bearer API can't read the Console defaults.
+5. Out of v0.1.0: Slack channel permissions on roles/principals and the other secret kinds (GCP, AWS, OAuth, PG DSN, HMAC, SSH). The grant resources already derive the grant key from the secret OID prefix, so adding them later is additive.
+6. Bearer principal responses have no `kind`, so `data.centaur_principal` doesn't expose it.

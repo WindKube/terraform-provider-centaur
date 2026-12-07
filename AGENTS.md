@@ -12,3 +12,4 @@
 - `kind = "github_token"` makes the server fill `replace_config` and three host rules when omitted, and reject anything else. Plan the same defaults or the resource drifts.
 - api-rs rewrites the `infra` role's `name`/`labels` on every start and owns secrets with foreign_ids `infra-*`. Don't manage those from Terraform.
 - Principal responses fold `centaur.sandbox_repo_cache` into `labels` and omit `kind`.
+- Secret `PUT` replaces the whole document: omitted `source`, `rules` or `labels` are cleared. Role and principal `PUT`s keep omitted keys. Always send the full secret.
