@@ -120,9 +120,9 @@ Create never adopts an existing object. The API's upserts and idempotent `POST`s
 | Attribute | Type | Mode | Notes |
 |---|---|---|---|
 | `id` | string | computed | `role_...` |
-| `foreign_id` | string | required, ForceNew | |
+| `foreign_id` | string | required, ForceNew | Validated URL-safe and not `role_`-prefixed. |
 | `name` | string | optional | Always sent; removing it clears the name. |
-| `labels` | map(string) | optional | Always sent (`{}` when unset), so removing labels clears them. |
+| `labels` | map(string) | optional | Always sent (`{}` when unset), so removing labels clears them. Read keeps unset labels null when the server returns `{}`. |
 
 - Create: lookup, then `PUT /roles/{foreign_id}`. Update: `PUT /roles/{id}`. Delete: `DELETE /roles/{id}` (cascades its grants and assignments).
 - Import ID: OID or foreign_id. Reference `infra` with `data "centaur_role"`, not this resource: api-rs rewrites its name and labels on every restart, and destroying it drops every principal's default access. If it is imported anyway, it needs `name = "Infra"`, `labels = { managed-by = "centaur" }` and `prevent_destroy`.
