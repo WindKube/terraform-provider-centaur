@@ -21,3 +21,10 @@
 - `make generate` (tfplugindocs) only rewrites the files it manages, so `docs/design.md` survives it and `make docs-validate` accepts it.
 - Acceptance tests (`TestAcc*`, `make testacc`) skip without `TF_ACC=1` and need `CENTAUR_ENDPOINT` plus an admin `CENTAUR_API_KEY`. Use `testAccClient` to arrange state out of band, e.g. principals, which the provider never creates.
 - The CI golangci-lint version is pinned in the workflow; locally run the same one (`mise x golangci-lint@2.15.0 -- golangci-lint run` if the shim has no version).
+
+## CI and releases
+
+- GitHub-hosted runners only (`ubuntu-latest`); never Blacksmith. Actions are pinned by commit SHA.
+- Releases: Release Drafter keeps a draft (`v$RESOLVED_VERSION`) up to date on every push to `main`. Publishing that draft creates the tag and fires `release.yml`, which runs GoReleaser against the tag and uploads signed assets to the existing release (`release.mode: keep-existing`, so the drafted notes stay).
+- Release Drafter v7 uses `categories[].when` (labels or conventional PR titles), not v5/v6 `labels:`/`version-resolver:`. Conventional PR titles (`feat:`, `fix:`, `docs:`, `feat!:`) categorise and bump the version without labels; `skip-changelog` hides a PR.
+- Signing needs repo/org secrets `GPG_PRIVATE_KEY` and `PASSPHRASE` (same as the sibling providers). The `acceptance` job is a placeholder that runs `make testacc` once a Console is available.
