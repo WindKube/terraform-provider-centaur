@@ -21,8 +21,13 @@ fmt:
 test:
 	go test -v -cover -timeout=120s -parallel=10 ./...
 
-# Needs a reachable Console: CENTAUR_ENDPOINT and CENTAUR_API_KEY (an active admin's key).
+# Starts a Centaur stack in Docker, or uses CENTAUR_ENDPOINT and CENTAUR_API_KEY (an active admin's key) when set.
 testacc:
 	TF_ACC=1 go test -v -cover -timeout 120m ./...
 
-.PHONY: fmt lint test testacc build install generate docs-validate
+update-centaur:
+	@test -n "$(VERSION)" || { echo "usage: make update-centaur VERSION=vYYYY.MM.N"; exit 1; }
+	sed -i.bak 's/^const CentaurVersion = ".*"/const CentaurVersion = "$(VERSION)"/' internal/acctest/stack.go && rm internal/acctest/stack.go.bak
+	curl -fsSL https://raw.githubusercontent.com/paradigmxyz/centaur/$(VERSION)/contrib/chart/charts/agent-sandbox/crds/agents.x-k8s.io_sandboxes.yaml -o internal/acctest/testdata/sandbox-crd.yaml
+
+.PHONY: fmt lint test testacc build install generate docs-validate update-centaur
