@@ -20,7 +20,9 @@
 
 - `pkg/` is a public Go API: `pkg/client` (the API client) and `pkg/centaurtest` (the Docker Console stack) are imported by [centaur-operator](https://github.com/WindKube/centaur-operator). Breaking changes to them need a minor version bump. A depguard rule keeps `github.com/hashicorp/*` and `internal/` out of `pkg/`; `pkg/client` stays standard-library only.
 
+- `client.WithHeaders` (provider `headers`/`CENTAUR_HEADERS`, used for Cloudflare Access service tokens) is applied before the client's own `Authorization`, `Accept`, `User-Agent` and `Content-Type`, so it can never override them.
 - Labels come back as scalar JSON (numbers, booleans); decode them with `client.Labels`, not `map[string]string`.
+- `make generate` runs tfplugindocs, which needs a Terraform binary and downloads one if none is on PATH; for a small schema change edit `docs/` by hand in tfplugindocs' format and let the CI `generate` job verify it.
 - `make generate` (tfplugindocs) only rewrites the files it manages, so `docs/design.md` survives it and `make docs-validate` accepts it.
 - Plan-time validation tests use `resource.UnitTest` with `PlanOnly` and a dummy provider config: `Configure` makes no request, and planning a new resource never calls the API.
 - Write-only attributes (`value_wo`) are null in the plan and state; read them from `req.Config` in Create/Update.

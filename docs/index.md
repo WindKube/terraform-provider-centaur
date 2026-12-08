@@ -33,3 +33,4 @@ variable "centaur_api_key" {
 
 - `api_key` (String, Sensitive) Console API key (`iak_...`). Can also be set with `CENTAUR_API_KEY`.
 - `endpoint` (String) Base URL of the Centaur Console, for example `https://console.example.com`. Can also be set with `CENTAUR_ENDPOINT`.
+- `headers` (Map of String, Sensitive) Extra headers sent on every request, for example Cloudflare Access service token headers (`CF-Access-Client-Id`, `CF-Access-Client-Secret`). They cannot override `Authorization`, `Accept`, `User-Agent` or `Content-Type`. Can also be set with `CENTAUR_HEADERS` as a JSON object.
