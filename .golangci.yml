@@ -56,6 +56,14 @@ linters:
             - pkg: "github.com/WindKube/terraform-provider-centaur/internal"
               desc: "pkg/ must not depend on provider internals"
 
+        client:
+          list-mode: strict
+          files:
+            - "**/pkg/client/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
