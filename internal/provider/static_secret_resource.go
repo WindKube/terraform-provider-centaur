@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/WindKube/terraform-provider-centaur/internal/client"
+	"github.com/WindKube/terraform-provider-centaur/pkg/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"

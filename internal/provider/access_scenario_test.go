@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/WindKube/terraform-provider-centaur/internal/client"
+	"github.com/WindKube/terraform-provider-centaur/pkg/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )

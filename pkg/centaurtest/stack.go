@@ -1,5 +1,5 @@
-// Package acctest runs a real Centaur Console API in containers for acceptance tests.
-package acctest
+// Package centaurtest runs a real Centaur Console API (api-rs, Postgres and a control-plane-only k3s) in Docker for tests.
+package centaurtest
 
 import (
 	"bytes"
@@ -206,7 +206,7 @@ func mintAPIKey(ctx context.Context, endpoint, password string) (string, error) 
 	}
 
 	req, err = http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"/api/v1/console/api_keys",
-		strings.NewReader(`{"data":{"name":"terraform-acc"}}`))
+		strings.NewReader(`{"data":{"name":"centaurtest"}}`))
 	if err != nil {
 		return "", err
 	}

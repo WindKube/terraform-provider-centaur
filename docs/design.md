@@ -220,7 +220,9 @@ resource "centaur_role_secret_grant" "infra_github_token" {
 
 ## Client
 
-`internal/client`: a hand-written, typed client. `New(endpoint, apiKey, ...Option)`, one method per endpoint above, `{"data"}` envelope handling, pagination to exhaustion with `limit=200`, and `*APIError{Status, Message, Details}` with `IsNotFound(err)`. Path segments are escaped. Unit tests use `httptest` and assert method, path, auth header, body and error decoding.
+`pkg/client`: a hand-written, typed client, standard library only. `New(endpoint, apiKey, ...Option)`, one method per endpoint above, `{"data"}` envelope handling, pagination to exhaustion with `limit=200`, and `*APIError{Status, Message, Details}` with `IsNotFound(err)`. Path segments are escaped. Unit tests use `httptest` and assert method, path, auth header, body and error decoding.
+
+`pkg/` is a public Go API: [centaur-operator](https://github.com/WindKube/centaur-operator) imports `pkg/client` and `pkg/centaurtest` (the Docker Console stack behind the acceptance tests) instead of copying them. Nothing under `pkg/` may import Terraform packages or `internal/`. Breaking changes to `pkg/` need a minor version bump.
 
 ## Testing
 

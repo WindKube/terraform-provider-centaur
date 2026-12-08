@@ -47,6 +47,15 @@ linters:
             - pkg: "github.com/hashicorp/terraform-plugin-sdk/v2" # prefix
               desc: "Use Terraform Plugin Framework"
 
+        public:
+          files:
+            - "**/pkg/**/*.go"
+          deny:
+            - pkg: "github.com/hashicorp"
+              desc: "pkg/ is imported by centaur-operator and must not pull Terraform dependencies"
+            - pkg: "github.com/WindKube/terraform-provider-centaur/internal"
+              desc: "pkg/ must not depend on provider internals"
+
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

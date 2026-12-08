@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/WindKube/terraform-provider-centaur/internal/acctest"
+	"github.com/WindKube/terraform-provider-centaur/pkg/centaurtest"
 )
 
 func TestMain(m *testing.M) {
@@ -18,7 +18,7 @@ func TestMain(m *testing.M) {
 
 func runWithStack(m *testing.M) int {
 	ctx := context.Background()
-	stack, err := acctest.Start(ctx)
+	stack, err := centaurtest.Start(ctx)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "start Centaur stack:", err)
 		return 1

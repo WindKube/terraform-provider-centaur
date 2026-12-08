@@ -82,7 +82,7 @@ jobs:
           cache: true
       - run: go test -race -cover ./...
 
-  # TestMain starts the Centaur stack in Docker (internal/acctest).
+  # TestMain starts the Centaur stack in Docker (pkg/centaurtest).
   acceptance:
     name: Acceptance
     needs: build
