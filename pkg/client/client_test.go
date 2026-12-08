@@ -366,4 +366,10 @@ func TestWithHeaders(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, v, want)
 		}
 	}
+	if _, err := c.GetRole(context.Background(), "r1"); err != nil {
+		t.Fatal(err)
+	}
+	if v := got.Values("Content-Type"); len(v) != 0 {
+		t.Errorf("GET Content-Type = %q, want none", v)
+	}
 }

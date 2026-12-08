@@ -104,6 +104,8 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	req.Header.Set("User-Agent", c.userAgent)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	} else {
+		req.Header.Del("Content-Type")
 	}
 
 	resp, err := c.http.Do(req)
