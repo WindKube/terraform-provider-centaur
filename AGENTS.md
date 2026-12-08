@@ -18,17 +18,19 @@
 
 ## Repo gotchas
 
+- `pkg/` is a public Go API: `pkg/client` (the API client) and `pkg/centaurtest` (the Docker Console stack) are imported by [centaur-operator](https://github.com/WindKube/centaur-operator). Breaking changes to them need a minor version bump. A depguard rule keeps `github.com/hashicorp/*` and `internal/` out of `pkg/`; `pkg/client` stays standard-library only.
+
 - Labels come back as scalar JSON (numbers, booleans); decode them with `client.Labels`, not `map[string]string`.
 - `make generate` (tfplugindocs) only rewrites the files it manages, so `docs/design.md` survives it and `make docs-validate` accepts it.
 - Plan-time validation tests use `resource.UnitTest` with `PlanOnly` and a dummy provider config: `Configure` makes no request, and planning a new resource never calls the API.
 - Write-only attributes (`value_wo`) are null in the plan and state; read them from `req.Config` in Create/Update.
 - The API returns `[]` for both omitted and empty lists; map them back to whatever the plan or state had (`stringsList`) or empty lists flap against null.
-- Acceptance tests (`TestAcc*`, `make testacc`) skip without `TF_ACC=1`. With `TF_ACC=1` and no `CENTAUR_ENDPOINT`, `TestMain` starts a real Console in Docker (`internal/acctest`) and sets `CENTAUR_ENDPOINT`/`CENTAUR_API_KEY`; set both to use an existing Console instead. Use `testAccClient` to arrange state out of band, e.g. principals, which the provider never creates.
+- Acceptance tests (`TestAcc*`, `make testacc`) skip without `TF_ACC=1`. With `TF_ACC=1` and no `CENTAUR_ENDPOINT`, `TestMain` starts a real Console in Docker (`pkg/centaurtest`) and sets `CENTAUR_ENDPOINT`/`CENTAUR_API_KEY`; set both to use an existing Console instead. Use `testAccClient` to arrange state out of band, e.g. principals, which the provider never creates.
 - Acceptance fixtures (`access_fixtures_test.go`) call `testAccSkip` first: they run before `resource.Test` gets the chance to skip without `TF_ACC`. Test principals are made with bearer `POST /principals` (`kind` defaults to `unknown`, default roles such as `infra` are assigned); the bearer API has no principal `DELETE`, so they outlive the test. Give everything a random `tfacc-*` foreign_id and use `resource.ParallelTest`.
 - A step whose config fails validation must not be the last step: the post-test destroy reuses the last config.
 - `centaur_principal_sandbox_access` fields are Optional+Computed with `UseStateForUnknown`: unset fields plan the refreshed value, so Console changes to them never show as drift and resending them is a no-op.
 
-## Acceptance stack gotchas (`internal/acctest`)
+## Acceptance stack gotchas (`pkg/centaurtest`)
 
 - The stack is api-rs (it serves the Console and `/api/v1`; iron-control runs in-process), Postgres with pgvector plus a second `console` database, and k3s. There is no separate Console image.
 - api-rs exits at startup without a Kubernetes API that has the agent-sandbox `Sandbox` CRD. k3s runs with `--disable-agent`: only the API server, no kubelet, so it also works under rootless Docker. The CRD is vendored from the same Centaur tag.
@@ -37,7 +39,7 @@
 - There is no API key seed. `CENTAUR_CONSOLE_INITIAL_USER_*` creates an admin on an empty DB; the harness signs in (`POST /login`) and creates a key on `POST /api/v1/console/api_keys`.
 - Console pages and cookie-session writes answer only on `CENTAUR_CONSOLE_PUBLIC_URL`'s host and need that exact `Origin`, so the harness sends a fixed public `Host`/`Origin`. The bearer API ignores the host.
 - API keys cannot reach `console.admin` routes (system settings, user approval, API clients).
-- Pin: `acctest.CentaurVersion` (a release tag; images are published for `v*` tags). Bump with `make update-centaur VERSION=v...`, which also re-vendors the CRD and rewrites the tested version in the README alert.
+- Pin: `centaurtest.CentaurVersion` (a release tag; images are published for `v*` tags). Bump with `make update-centaur VERSION=v...`, which also re-vendors the CRD and rewrites the tested version in the README alert.
 - The CI golangci-lint version is pinned in the workflow; locally run the same one (`mise x golangci-lint@2.15.0 -- golangci-lint run` if the shim has no version).
 
 ## CI and releases

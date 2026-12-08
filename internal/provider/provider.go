@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 
-	"github.com/WindKube/terraform-provider-centaur/internal/client"
+	"github.com/WindKube/terraform-provider-centaur/pkg/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"

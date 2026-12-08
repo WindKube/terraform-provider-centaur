@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/WindKube/terraform-provider-centaur/internal/client"
+	"github.com/WindKube/terraform-provider-centaur/pkg/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"

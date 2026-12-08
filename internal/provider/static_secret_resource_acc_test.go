@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/WindKube/terraform-provider-centaur/internal/client"
+	"github.com/WindKube/terraform-provider-centaur/pkg/client"
 	sdkacctest "github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
