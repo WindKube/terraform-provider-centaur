@@ -336,3 +336,34 @@ func TestErrors(t *testing.T) {
 		t.Errorf("204 delete: %v", err)
 	}
 }
+
+func TestWithHeaders(t *testing.T) {
+	var got http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Clone()
+		respond(200, `{"data":{"id":"r1"}}`)(w)
+	}))
+	t.Cleanup(srv.Close)
+	c, err := New(srv.URL, "iak_test", WithHeaders(map[string]string{
+		"CF-Access-Client-Id":     "id.access",
+		"CF-Access-Client-Secret": "s3cret",
+		"authorization":           "Bearer evil",
+		"Content-Type":            "text/plain",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.PutRole(context.Background(), "r1", RoleInput{ForeignID: "r"}); err != nil {
+		t.Fatal(err)
+	}
+	for k, want := range map[string]string{
+		"Cf-Access-Client-Id":     "id.access",
+		"Cf-Access-Client-Secret": "s3cret",
+		"Authorization":           "Bearer iak_test",
+		"Content-Type":            "application/json",
+	} {
+		if v := got.Values(k); len(v) != 1 || v[0] != want {
+			t.Errorf("%s = %q, want %q", k, v, want)
+		}
+	}
+}

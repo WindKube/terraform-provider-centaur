@@ -67,6 +67,7 @@ Principal sandbox access fields (on the principal record, written with `PUT /pri
 |---|---|---|
 | `endpoint` | string, optional | Console base URL, e.g. `https://console.example.com`. Env `CENTAUR_ENDPOINT`. The client appends `/api/v1`. |
 | `api_key` | string, optional, sensitive | Env `CENTAUR_API_KEY`. |
+| `headers` | map(string), optional, sensitive | Extra headers on every request (e.g. Cloudflare Access service token). Env `CENTAUR_HEADERS` (JSON object). Can't override `Authorization`, `Accept`, `User-Agent`, `Content-Type`. |
 
 Both must resolve to a value (config wins over env); otherwise `Configure` errors. Unknown values during plan are tolerated (the client is built at apply).
 
@@ -220,7 +221,7 @@ resource "centaur_role_secret_grant" "infra_github_token" {
 
 ## Client
 
-`pkg/client`: a hand-written, typed client, standard library only. `New(endpoint, apiKey, ...Option)`, one method per endpoint above, `{"data"}` envelope handling, pagination to exhaustion with `limit=200`, and `*APIError{Status, Message, Details}` with `IsNotFound(err)`. Path segments are escaped. Unit tests use `httptest` and assert method, path, auth header, body and error decoding.
+`pkg/client`: a hand-written, typed client, standard library only. `New(endpoint, apiKey, ...Option)` (`WithHTTPClient`, `WithUserAgent`, `WithHeaders`), one method per endpoint above, `{"data"}` envelope handling, pagination to exhaustion with `limit=200`, and `*APIError{Status, Message, Details}` with `IsNotFound(err)`. Path segments are escaped. Unit tests use `httptest` and assert method, path, auth header, body and error decoding.
 
 `pkg/` is a public Go API: [centaur-operator](https://github.com/WindKube/centaur-operator) imports `pkg/client` and `pkg/centaurtest` (the Docker Console stack behind the acceptance tests) instead of copying them. Nothing under `pkg/` may import Terraform packages or `internal/`. Breaking changes to `pkg/` need a minor version bump.
 

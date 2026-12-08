@@ -22,6 +22,7 @@ type Client struct {
 	baseURL   string
 	apiKey    string
 	userAgent string
+	headers   http.Header
 	http      *http.Client
 }
 
@@ -33,6 +34,17 @@ func WithHTTPClient(h *http.Client) Option {
 
 func WithUserAgent(ua string) Option {
 	return func(c *Client) { c.userAgent = ua }
+}
+
+// WithHeaders sends extra static headers on every request, e.g. Cloudflare Access
+// service token headers. They cannot override Authorization, Accept, User-Agent
+// or Content-Type, which the client sets itself.
+func WithHeaders(headers map[string]string) Option {
+	return func(c *Client) {
+		for k, v := range headers {
+			c.headers.Set(k, v)
+		}
+	}
 }
 
 // New returns a client for the Console at endpoint, e.g. https://console.example.com.
@@ -48,6 +60,7 @@ func New(endpoint, apiKey string, opts ...Option) (*Client, error) {
 		baseURL:   strings.TrimRight(endpoint, "/"),
 		apiKey:    apiKey,
 		userAgent: "terraform-provider-centaur",
+		headers:   http.Header{},
 		http:      &http.Client{Timeout: 30 * time.Second},
 	}
 	for _, opt := range opts {
@@ -82,6 +95,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
 	if err != nil {
 		return err
+	}
+	for k, v := range c.headers {
+		req.Header[k] = v
 	}
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	req.Header.Set("Accept", "application/json")

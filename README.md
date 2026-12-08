@@ -12,7 +12,27 @@ provider "centaur" {
 }
 ```
 
-The API key comes from the Console's API Keys page and must belong to an active admin. Design and API notes: [docs/design.md](docs/design.md).
+The API key comes from the Console's API Keys page and must belong to an active admin.
+
+Behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/), send a service token with `headers` (or `CENTAUR_HEADERS` as a JSON object):
+
+```terraform
+data "vault_kv_secret_v2" "cf_access" {
+  mount = "secret"
+  name  = "centaur/cf-access"
+}
+
+provider "centaur" {
+  endpoint = "https://console.example.com"
+  api_key  = var.centaur_api_key
+  headers = {
+    "CF-Access-Client-Id"     = data.vault_kv_secret_v2.cf_access.data["client_id"]
+    "CF-Access-Client-Secret" = data.vault_kv_secret_v2.cf_access.data["client_secret"]
+  }
+}
+```
+
+Design and API notes: [docs/design.md](docs/design.md).
 
 ## Resources
 
