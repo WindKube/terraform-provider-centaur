@@ -14,10 +14,10 @@ provider "centaur" {
 
 The API key comes from the Console's API Keys page and must belong to an active admin.
 
-Behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/), send a service token with `headers` (or `CENTAUR_HEADERS` as a JSON object):
+Behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/), send a service token with `headers` (or `CENTAUR_HEADERS` as a JSON object). Read it with an ephemeral resource (Terraform 1.10+) so the secret stays out of state:
 
 ```terraform
-data "vault_kv_secret_v2" "cf_access" {
+ephemeral "vault_kv_secret_v2" "cf_access" {
   mount = "secret"
   name  = "centaur/cf-access"
 }
@@ -26,8 +26,8 @@ provider "centaur" {
   endpoint = "https://console.example.com"
   api_key  = var.centaur_api_key
   headers = {
-    "CF-Access-Client-Id"     = data.vault_kv_secret_v2.cf_access.data["client_id"]
-    "CF-Access-Client-Secret" = data.vault_kv_secret_v2.cf_access.data["client_secret"]
+    "CF-Access-Client-Id"     = ephemeral.vault_kv_secret_v2.cf_access.data["client_id"]
+    "CF-Access-Client-Secret" = ephemeral.vault_kv_secret_v2.cf_access.data["client_secret"]
   }
 }
 ```
