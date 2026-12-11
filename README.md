@@ -14,7 +14,7 @@ provider "centaur" {
 
 The API key comes from the Console's API Keys page and must belong to an active admin.
 
-Behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/), send a service token with `headers` (or `CENTAUR_HEADERS` as a JSON object). Read it with an ephemeral resource (Terraform 1.10+) so the secret stays out of state:
+Behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/), send a service token with `http.headers` (or `CENTAUR_HEADERS` as a JSON object). Read it with an ephemeral resource (Terraform 1.10+) so the secret stays out of state:
 
 ```terraform
 ephemeral "vault_kv_secret_v2" "cf_access" {
@@ -25,12 +25,29 @@ ephemeral "vault_kv_secret_v2" "cf_access" {
 provider "centaur" {
   endpoint = "https://console.example.com"
   api_key  = var.centaur_api_key
-  headers = {
-    "CF-Access-Client-Id"     = ephemeral.vault_kv_secret_v2.cf_access.data["client_id"]
-    "CF-Access-Client-Secret" = ephemeral.vault_kv_secret_v2.cf_access.data["client_secret"]
+  http = {
+    headers = {
+      "CF-Access-Client-Id"     = ephemeral.vault_kv_secret_v2.cf_access.data["client_id"]
+      "CF-Access-Client-Secret" = ephemeral.vault_kv_secret_v2.cf_access.data["client_secret"]
+    }
   }
 }
 ```
+
+`http.host` (or `CENTAUR_HOST_HEADER`) overrides the `Host` header while connections still go to `endpoint`; for `https` it is also the name the certificate is checked against. It is mainly for testing: a Console reached through an IP, a port-forward or an ingress before DNS exists, or one virtual host behind a shared ingress.
+
+```terraform
+provider "centaur" {
+  endpoint = "https://203.0.113.10"
+  api_key  = var.centaur_api_key
+  http = {
+    host = "console.example.com"
+  }
+}
+```
+
+> [!WARNING]
+> v0.4.0 moved the top-level `headers` attribute to `http.headers`. Change `headers = { ... }` to `http = { headers = { ... } }`; `CENTAUR_HEADERS` is unchanged.
 
 Design and API notes: [docs/design.md](docs/design.md).
 

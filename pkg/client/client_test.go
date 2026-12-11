@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -67,13 +68,15 @@ func assertCall(t *testing.T, got call, method, path string) {
 }
 
 func TestNewRejectsBadConfig(t *testing.T) {
-	for _, tc := range []struct{ endpoint, key string }{
-		{"console.example.com", "iak_x"},
-		{"ftp://console.example.com", "iak_x"},
-		{"https://console.example.com", ""},
+	for _, tc := range []struct{ endpoint, key, host string }{
+		{"console.example.com", "iak_x", ""},
+		{"ftp://console.example.com", "iak_x", ""},
+		{"https://console.example.com", "", ""},
+		{"https://console.example.com", "iak_x", "https://console.example.com"},
+		{"https://console.example.com", "iak_x", "console.example.com/api"},
 	} {
-		if _, err := New(tc.endpoint, tc.key); err == nil {
-			t.Errorf("New(%q, %q) succeeded", tc.endpoint, tc.key)
+		if _, err := New(tc.endpoint, tc.key, WithHost(tc.host)); err == nil {
+			t.Errorf("New(%q, %q, WithHost(%q)) succeeded", tc.endpoint, tc.key, tc.host)
 		}
 	}
 }
@@ -371,5 +374,58 @@ func TestWithHeaders(t *testing.T) {
 	}
 	if v := got.Values("Content-Type"); len(v) != 0 {
 		t.Errorf("GET Content-Type = %q, want none", v)
+	}
+}
+
+func TestWithHost(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Host
+		respond(200, `{"data":{"id":"r1"}}`)(w)
+	}))
+	t.Cleanup(srv.Close)
+	c, err := New(srv.URL, "iak_test", WithHost("console.example.com"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.GetRole(context.Background(), "r1"); err != nil {
+		t.Fatal(err)
+	}
+	if got != "console.example.com" {
+		t.Errorf("Host = %q, want console.example.com", got)
+	}
+}
+
+func TestWithHostSetsTLSServerName(t *testing.T) {
+	var gotHost, gotSNI string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHost, gotSNI = r.Host, r.TLS.ServerName
+		respond(200, `{"data":{"id":"r1"}}`)(w)
+	}))
+	t.Cleanup(srv.Close)
+	roots := x509.NewCertPool()
+	roots.AddCert(srv.Certificate())
+	newClient := func(host string) *Client {
+		c, err := New(srv.URL, "iak_test", WithHost(host))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr, ok := c.http.Transport.(*http.Transport)
+		if !ok {
+			t.Fatalf("Transport is %T", c.http.Transport)
+		}
+		tr.TLSClientConfig.RootCAs = roots
+		return c
+	}
+
+	if _, err := newClient("example.com:8443").GetRole(context.Background(), "r1"); err != nil {
+		t.Fatal(err)
+	}
+	if gotHost != "example.com:8443" || gotSNI != "example.com" {
+		t.Errorf("Host = %q, SNI = %q, want example.com:8443 and example.com", gotHost, gotSNI)
+	}
+	if _, err := newClient("console.example.org").GetRole(context.Background(), "r1"); err == nil ||
+		!strings.Contains(err.Error(), "console.example.org") {
+		t.Errorf("err = %v, want a certificate error naming console.example.org", err)
 	}
 }

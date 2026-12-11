@@ -67,7 +67,8 @@ Principal sandbox access fields (on the principal record, written with `PUT /pri
 |---|---|---|
 | `endpoint` | string, optional | Console base URL, e.g. `https://console.example.com`. Env `CENTAUR_ENDPOINT`. The client appends `/api/v1`. |
 | `api_key` | string, optional, sensitive | Env `CENTAUR_API_KEY`. |
-| `headers` | map(string), optional, sensitive | Extra headers on every request (e.g. Cloudflare Access service token). Env `CENTAUR_HEADERS` (JSON object). Can't override `Authorization`, `Accept`, `User-Agent`, `Content-Type`. |
+| `http.headers` | map(string), optional, sensitive | Extra headers on every request (e.g. Cloudflare Access service token). Env `CENTAUR_HEADERS` (JSON object). Can't override `Authorization`, `Accept`, `User-Agent`, `Content-Type`. A `Host` key is an error: net/http never sends it. |
+| `http.host` | string, optional | Sets `req.Host`; TCP still goes to `endpoint`. For `https` also the TLS server name. Env `CENTAUR_HOST_HEADER`. For testing. |
 
 Both must resolve to a value (config wins over env); otherwise `Configure` errors. Unknown values during plan are tolerated (the client is built at apply).
 
