@@ -33,4 +33,12 @@ variable "centaur_api_key" {
 
 - `api_key` (String, Sensitive) Console API key (`iak_...`). Can also be set with `CENTAUR_API_KEY`.
 - `endpoint` (String) Base URL of the Centaur Console, for example `https://console.example.com`. Can also be set with `CENTAUR_ENDPOINT`.
-- `headers` (Map of String, Sensitive) Extra headers sent on every request, for example Cloudflare Access service token headers (`CF-Access-Client-Id`, `CF-Access-Client-Secret`). They cannot override `Authorization`, `Accept`, `User-Agent` or `Content-Type`. Can also be set with `CENTAUR_HEADERS` as a JSON object.
+- `http` (Attributes) HTTP settings for requests to the Console. (see [below for nested schema](#nestedatt--http))
+
+<a id="nestedatt--http"></a>
+### Nested Schema for `http`
+
+Optional:
+
+- `headers` (Map of String, Sensitive) Extra headers sent on every request, for example Cloudflare Access service token headers (`CF-Access-Client-Id`, `CF-Access-Client-Secret`). They cannot override `Authorization`, `Accept`, `User-Agent` or `Content-Type`; set `Host` with `host`. Can also be set with `CENTAUR_HEADERS` as a JSON object.
+- `host` (String) Host header sent instead of the endpoint's host, for example `console.example.com`; connections still go to `endpoint`. For an `https` endpoint it is also the TLS server name the certificate is checked against. Mainly for testing: reaching a Console through an IP, a port-forward or an ingress before DNS exists, or one virtual host behind a shared ingress. Can also be set with `CENTAUR_HOST_HEADER`.
